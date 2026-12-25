@@ -194,6 +194,7 @@ PORT=8000 node tests/reach.cjs green
 | `trap.cjs` | Island | Looks for areas that a player cannot walk out of. | The last line must be `traps: 0`. A `TRAP` line gives the position. `second area` and `no floor near` are information. |
 | `doors.cjs` | First door, step (`0 3` means doors 0, 3, 6) | Walks through each door in both directions on three lines. Measures the free height. | `ok` or `STUCK` for each walk. Pictures `d_*.png` show both sides. A free height of `-1.00` means that a sample point has no floor. |
 | `hid.cjs` | Game state as JSON | Looks at each ink symbol from the front. | Gives the number of symbols, then the symbols that other objects partly cover. |
+| `slow.cjs` | Extra milliseconds for each frame (default 110) | Simulates a slow graphics chip. Checks that the game lowers its render scale and becomes faster. | One `ok` or `FAIL` line. |
 | `ui.cjs` | Size `WxH`, a name, then `1` for a touch device | Uses real clicks and keys: walk, look, journal, map, hint, saved game. | One `ok` or `FAIL` line for each check. |
 | `scope.cjs` | none | Opens and closes the telescope, with power off and on. | `open true` and `closed true`. Pictures `s0*.png` and `s1*.png`. |
 

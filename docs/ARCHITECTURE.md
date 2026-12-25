@@ -404,13 +404,13 @@ The mirror is in `mirror()` in [post.js](../js/post.js). A second camera looks f
 
 ## Automatic speed control
 
-`pace()` in [post.js](../js/post.js) measures 50 frames at a time.
+`pace()` in [post.js](../js/post.js) measures 50 frames at a time, or 2 seconds on a very slow computer.
 
 - Two slow results (below 40 frames per second) lower the render scale by one step.
 - If that step does not make the game at least 6 % faster, the game goes back. It then stops going down.
 - Five fast results (above 56 frames per second) raise the scale again, at most three times.
 
-There are five steps. The screen picture keeps its full size, and anti-aliasing stays on. At lower steps, the mirror and the shadows update in alternate frames. The control ignores frames of 0.05 seconds or longer, and hidden or unfocused windows.
+There are five steps. The screen picture keeps its full size, and anti-aliasing stays on. At lower steps, the mirror and the shadows update in alternate frames. The control ignores pauses of half a second or longer, and hidden or unfocused windows. The world itself never moves more than 0.05 seconds in one frame.
 
 `ratio()` also limits the total number of pixels.
 

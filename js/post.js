@@ -84,8 +84,8 @@ export function ratio() { const w = innerWidth, h = innerHeight; renderer.setPix
 const STEPS = (devicePixelRatio > 1.4 ? [.72, .62, .54, .48, .42] : [1, .85, .74, .66, .58]).map((p, i) => [p, i > 3 ? 1 : 2]), SP = { i: 0, wait: 4, low: 0, high: 0, from: 0, stop: false, ups: 0 };
 const setStep = i => { SP.i = i; const [p, t] = STEPS[i]; Q.pr = p; Q.tier = LOW ? 1 : t; ratio(); Q.ms = Q.n = SP.low = SP.high = 0; SP.wait = .7; };
 function pace(dt) {
-  if (document.hidden || !document.hasFocus() || dt >= .05) { Q.ms = Q.n = 0; SP.wait = Math.max(SP.wait, 1); return; } if (SP.wait > 0) { SP.wait -= dt; return; }
-  Q.ms += dt; if (++Q.n < 50) return; const f = Q.n / Q.ms; Q.n = Q.ms = 0; Q.fps = f;
+  if (document.hidden || !document.hasFocus() || dt >= .5) { Q.ms = Q.n = 0; SP.wait = Math.max(SP.wait, 1); return; } if (SP.wait > 0) { SP.wait -= dt; return; }
+  Q.ms += dt; if (++Q.n < 50 && Q.ms < 2) return; const f = Q.n / Q.ms; Q.n = Q.ms = 0; Q.fps = f;
   if (SP.from) { const useful = f > SP.from * 1.06; SP.from = 0; if (!useful) { SP.stop = true; setStep(Math.max(0, SP.i - 1)); return; } }
   SP.low = f < 40 ? SP.low + 1 : 0; SP.high = f > 56 ? SP.high + 1 : 0;
   if (SP.low >= 2 && !SP.stop && SP.i < STEPS.length - 1) { setStep(SP.i + 1); SP.from = f; } else if (SP.high >= 5 && SP.i > 0 && SP.ups < 3) { SP.ups++; setStep(SP.i - 1); }

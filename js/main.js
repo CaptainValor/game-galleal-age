@@ -40,5 +40,5 @@ async function boot() {
   window.__g = { Q, S, G, me, islands, pads, hots, probe, walk, fall, T, scene, camera, renderer, floorAt, step, go, goPad };
 }
 let last = performance.now(), T0 = last; const fps = [];
-function loop(now) { requestAnimationFrame(loop); const dt = Math.min(.05, (now - last) / 1000); last = now; G.frame(dt, (now - T0) / 1000); render(dt); }
+function loop(now) { requestAnimationFrame(loop); const real = (now - last) / 1000, dt = Math.min(.05, real); last = now; G.frame(dt, (now - T0) / 1000); render(real); /* the speed control needs the real time, not the limited one */ }
 boot().then(() => { requestAnimationFrame(loop); window.__ready = true; }).catch(e => { console.error(e); $('play').textContent = 'The book will not open in this browser'; });

@@ -17,3 +17,4 @@ ui.cjs 1440x900 pc
 ui.cjs 1180x820 tablet 1
 scope.cjs
 trap.cjs ruin
+slow.cjs
