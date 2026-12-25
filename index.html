@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>The Galleal Age</title>
+<meta name="claude:search" content="A first-person puzzle island game made from hand-drawn pencil maps of 2001. Walk around strange islands, start old machines, read an invented script and use portal pads. Looks like a realistic place: weathered cliffs, rusted iron, brass and reflecting water. Similar to Myst and Riven; an unofficial fan story.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Architects+Daughter&family=IM+Fell+DW+Pica:ital@0;1&display=swap">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js"}}</script></head>
+<body class="front">
+<canvas id="view" tabindex="0" aria-label="The game world. Drag to look, use W A S D to walk, click machines to use them."></canvas>
+<div id="scope" hidden></div><img id="sk" alt="The original pencil drawing over the scene">
+<div id="tip" role="status"></div><div id="go"></div><div id="place"></div><p id="say" role="status" aria-live="polite"></p><div id="bag" hidden></div>
+<nav id="bar"><button id="jb" type="button">Pages</button><button id="mb" type="button">Map</button><button id="hb" type="button">Hint</button><button id="snd" type="button" aria-pressed="true">Sound on</button></nav>
+<button id="eye" type="button" hidden>Hold up the drawing</button>
+<div id="skbar" hidden><label for="skr">World</label><input id="skr" type="range" min="0" max="100" value="70"><span>Drawing</span><button id="skx" type="button">Put it away</button></div>
+<div id="stick"><div id="knob"></div></div>
+<section class="dlg" id="book" hidden role="dialog" aria-modal="true" aria-labelledby="btitle"><header><h2 id="btitle"></h2><button id="bmode" type="button">Read as text</button><button class="x" type="button">Close</button></header><div class="tabs" id="btabs"></div><div class="sheet"><img id="bimg" alt=""><div id="btext"></div></div></section>
+<section class="dlg" id="chart" hidden role="dialog" aria-modal="true" aria-labelledby="ctitle"><header><h2 id="ctitle"></h2><button class="x" type="button">Close</button></header><div class="tabs" id="ctabs"></div><div class="sheet"><div id="cwrap"><img id="cimg" alt=""><div id="dot" hidden></div><div id="seal"><p>The maker drew this map, and he wrote his secrets on it.</p><button type="button">Break the seal</button></div></div></div></section>
+<section class="dlg small" id="hints" hidden role="dialog" aria-modal="true" aria-labelledby="hh"><header><h2 id="hh">A quiet thought</h2><button class="x" type="button">Close</button></header><div class="sheet"><div id="hlist"></div><button id="hmore" type="button">Tell me more</button></div></section>
+<section class="dlg small" id="dest" hidden role="dialog" aria-modal="true" aria-labelledby="dh"><header><h2 id="dh">Where to?</h2><button class="x" type="button">Close</button></header><div class="sheet" id="dlist"></div></section>
+<div id="fade"></div>
+<main id="title"><div><h1>The Galleal Age</h1><p>Five islands from a pencil notebook of 2001. Somebody left the machines asleep.</p>
+<div class="go"><button id="play" type="button" disabled>Opening the book</button><button id="again" type="button" hidden>Start over</button></div>
+<p class="how">Drag to look. Click the ground or use W A S D to walk. Click a machine to use it.</p></div><small id="cred"></small></main>
+<main id="fin" hidden><div><h1>The Last Look</h1><div id="ftext"></div><div class="go"><button id="stay" type="button">Stay a while</button><button id="anew" type="button">Start over</button></div></div><small id="fcred"></small></main>
+<script type="module" src="js/main.js"></script></body></html>
