@@ -2,6 +2,8 @@
 
 **Really fancy fan art/fiction.** A first-person puzzle island game in the spirit of *Myst* and *Riven*, built from one person's pencil maps, drawings and journal of 2001. You can play it from start to end.
 
+### [Play it in your browser](https://captainvalor.github.io/game-galleal-age/)
+
 ![The title page: the Island of Power at dawn, with the Stadium in the mist](screenshots/title.jpg)
 
 In July 2001, SJT drew a set of islands in pencil: maps with a label on each lever and door, two pages of an invented script, a journal, a note, and three pictures of places.
@@ -18,7 +20,18 @@ At these three places in the game, a button lets you hold the original drawing u
 
 ## Play it
 
-The game has no build step and nothing to install. It needs a local web server, because browsers do not load JavaScript modules from a plain file.
+Open <https://captainvalor.github.io/game-galleal-age/>. There is nothing to install.
+
+You need:
+
+- a computer or a tablet with a recent browser and a good graphics chip (there is no phone version)
+- an internet connection, because three.js and two fonts come from public servers
+
+The first start can take up to half a minute. The game saves your progress in your browser.
+
+### Run it on your own computer
+
+The game has no build step. It needs a local web server, because browsers do not load JavaScript modules from a plain file.
 
 ```bash
 git clone https://github.com/CaptainValor/game-galleal-age.git
@@ -27,13 +40,6 @@ python3 -m http.server 8000
 ```
 
 Then open <http://localhost:8000>.
-
-You need:
-
-- a computer or a tablet with a recent browser and a good graphics chip (there is no phone version)
-- an internet connection, because three.js and two fonts come from public servers
-
-The first start can take up to half a minute. The game saves your progress in your browser.
 
 ## Controls
 
