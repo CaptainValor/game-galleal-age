@@ -1,0 +1,19 @@
+play.cjs d
+play.cjs b
+play.cjs c
+play.cjs e
+play.cjs a
+reach.cjs power
+reach.cjs green
+reach.cjs spiral
+trap.cjs power
+trap.cjs green
+trap.cjs spiral
+doors.cjs 0 3
+doors.cjs 1 3
+doors.cjs 2 3
+hid.cjs {"gen":1,"main":1}
+ui.cjs 1440x900 pc
+ui.cjs 1180x820 tablet 1
+scope.cjs
+trap.cjs ruin
