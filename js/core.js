@@ -1,6 +1,9 @@
 // Renderer, sky, sea, rock and metal materials, geometry helpers.
-import * as T from 'three';
-export { T };
+import * as THREE from 'three';
+import { LIGHT } from './mode.js';
+import * as L from './light.js';
+const T = LIGHT ? L.simple() : THREE;
+export { T, LIGHT };
 
 /* ---------- small maths ---------- */
 export const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
@@ -48,16 +51,17 @@ export function dLine(p, x, z) {
 /** Very small screens get smaller textures and fewer effects. Tablets and computers get everything. */
 export const LOW = Math.min(screen.width, screen.height) < 600 || innerWidth < 600;
 export const canvas = document.getElementById('view');
-export const renderer = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: /shot/.test(location.hash) });
+export const renderer = new T.WebGLRenderer({ canvas, antialias: LIGHT, powerPreference: 'high-performance', preserveDrawingBuffer: /shot/.test(location.hash) });
 renderer.toneMapping = T.ACESFilmicToneMapping;
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = T.PCFSoftShadowMap;
+renderer.shadowMap.type = LIGHT ? T.BasicShadowMap : T.PCFSoftShadowMap; renderer.debug.checkShaderErrors = !LIGHT;
 export const scene = new T.Scene();
 export const camera = new T.PerspectiveCamera(62, 1, .06, 2600);
 scene.fog = new T.FogExp2(0xffffff, .0022);
 export const sun = new T.DirectionalLight(0xffffff, 3);
 sun.castShadow = true; sun.shadow.mapSize.set(LOW ? 2048 : 4096, LOW ? 2048 : 4096); sun.shadow.bias = -.0005; sun.shadow.normalBias = .05;
 Object.assign(sun.shadow.camera, LOW ? { left: -40, right: 40, top: 40, bottom: -40, near: 1, far: 260 } : { left: -62, right: 62, top: 62, bottom: -62, near: 1, far: 280 });
+if (LIGHT) { sun.shadow.mapSize.set(1024, 1024); Object.assign(sun.shadow.camera, { left: -34, right: 34, top: 34, bottom: -34 }); sun.shadow.bias = -.0012; sun.shadow.normalBias = .09; renderer.shadowMap.autoUpdate = false; }
 export const hemi = new T.HemisphereLight(0xffffff, 0x554433, 1);
 scene.add(sun, sun.target, hemi);
 
@@ -68,13 +72,13 @@ export function tex(path) {
   if (cache[path]) return cache[path];
   loading.n++;
   const fin = () => { loading.done++; };
-  const t = cache[path] = TL.load(path, fin, undefined, fin); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t;
+  const t = cache[path] = TL.load(path, fin, undefined, fin); t.colorSpace = T.SRGBColorSpace; t.anisotropy = LIGHT ? 2 : 8; return t;
 }
-/** Baked surface that repeats. On phones the picture is made smaller to save memory. */
+/** Baked surface that repeats. On phones the picture is made smaller to save memory; the light picture has its own small files. */
 export function tile(name, srgb = false) {
-  const path = `tx/${name}.webp`; if (cache[path]) return cache[path]; loading.n++;
-  const t = cache[path] = TL.load(path, () => { if (LOW && name !== 'sea_n') { const c = document.createElement('canvas'); c.width = t.image.width / 2; c.height = t.image.height / 2; c.getContext('2d').drawImage(t.image, 0, 0, c.width, c.height); t.image = c; t.needsUpdate = true; } loading.done++; }, undefined, () => { loading.done++; });
-  t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = LOW ? 3 : 8; t.colorSpace = srgb ? T.SRGBColorSpace : T.NoColorSpace; return t;
+  const path = `tx/${LIGHT ? 'light/' : ''}${name}.webp`; if (cache[path]) return cache[path]; loading.n++;
+  const t = cache[path] = TL.load(path, () => { if (LOW && !LIGHT && name !== 'sea_n') { const c = document.createElement('canvas'); c.width = t.image.width / 2; c.height = t.image.height / 2; c.getContext('2d').drawImage(t.image, 0, 0, c.width, c.height); t.image = c; t.needsUpdate = true; } loading.done++; }, undefined, () => { loading.done++; });
+  t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = LIGHT ? 1 : LOW ? 3 : 8; t.colorSpace = srgb ? T.SRGBColorSpace : T.NoColorSpace; return t;
 }
 
 /* ---------- shared shader pieces ---------- */
@@ -89,7 +93,7 @@ float vn(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
  return mix(mix(mix(h31(i),h31(i+vec3(1,0,0)),f.x),mix(h31(i+vec3(0,1,0)),h31(i+vec3(1,1,0)),f.x),f.y),
  mix(mix(h31(i+vec3(0,0,1)),h31(i+vec3(1,0,1)),f.x),mix(h31(i+vec3(0,1,1)),h31(i+vec3(1,1,1)),f.x),f.y),f.z);}
 float fb(vec3 p){return vn(p)*.5+vn(p*2.03+7.)*.28+vn(p*4.1+3.)*.15+vn(p*8.3)*.07;}`;
-const SKY = `uniform vec3 uSun,uZen,uHor,uGlow;uniform float uTime,uCloud;uniform sampler2D uNz;
+const FULL_SKY = `uniform vec3 uSun,uZen,uHor,uGlow;uniform float uTime,uCloud;uniform sampler2D uNz;
 vec3 skyCol(vec3 d){float h=clamp(d.y,0.,1.);vec3 c=mix(uHor,uZen,1.-exp(-h*3.4));float s=max(dot(d,uSun),0.);
  float low=1.-smoothstep(0.,.45,h);c=mix(c,uHor*1.06,exp(-h*16.)*.6);
  return c+uGlow*(pow(s,5.)*.3*low+pow(s,32.)*.34+pow(s,350.)*1.1);}
@@ -99,7 +103,7 @@ vec4 clouds(vec3 v){if(v.y<.012||uCloud<.01)return vec4(0.);vec2 p=v.xz/(v.y+.07
  float lit=exp(-o*3.4)*(.55+.45*exp(-max(n-th,0.)*5.));float s=max(dot(v,uSun),0.);float m=max(max(uHor.r,uHor.g),uHor.b);
  vec3 sh=mix(uZen,uHor,.45)*.72,hi=mix(vec3(m),uHor,.35)*1.22+uGlow*.35*pow(s,3.);vec3 c=mix(sh,hi,lit)+uGlow*pow(s,18.)*(1.-k)*1.1;
  float ci=smoothstep(.45,.95,texture(uNz,v.xz/(v.y+.2)*vec2(.045,.16)+.3).r*.8+texture(uNz,v.xz/(v.y+.2)*vec2(.2,.5)).r*.35)*.34*uCloud;
- float fd=smoothstep(.012,.14,v.y);c=mix(mix(uHor,uZen,.12)*1.02,c,smoothstep(.0,.26,v.y));return vec4(mix(hi,c,k/(k+ci*(1.-k)+1e-3)),(k+ci*(1.-k))*fd);}`;
+ float fd=smoothstep(.012,.14,v.y);c=mix(mix(uHor,uZen,.12)*1.02,c,smoothstep(.0,.26,v.y));return vec4(mix(hi,c,k/(k+ci*(1.-k)+1e-3)),(k+ci*(1.-k))*fd);}`, SKY = LIGHT ? L.sky(FULL_SKY) : FULL_SKY;
 export const skyMat = new T.ShaderMaterial({
   uniforms: U, side: T.BackSide, depthWrite: false, fog: false,
   vertexShader: `varying vec3 d;void main(){d=position;vec4 p=projectionMatrix*mat4(mat3(modelViewMatrix))*vec4(position,1.);gl_Position=p.xyww;}`,
@@ -112,12 +116,12 @@ export const skyMat = new T.ShaderMaterial({
 const skyMesh = new T.Mesh(new T.SphereGeometry(1000, 32, 20), skyMat);
 const skyBox = new T.Scene(), skyTwin = new T.Mesh(skyMesh.geometry, skyMat); skyBox.add(skyTwin); const pm = new T.PMREMGenerator(renderer); let envRT = null;
 /** Reflections come from the sky itself. */
-export function reflect(k = .55) { const tm = renderer.toneMapping; renderer.toneMapping = T.NoToneMapping; const r = pm.fromScene(skyBox, .02, .1, 2000); renderer.toneMapping = tm; envRT?.dispose(); envRT = r; scene.environment = r.texture; scene.environmentIntensity = k; }
-skyMesh.frustumCulled = false; skyMesh.renderOrder = -10; scene.add(skyMesh);
+export function reflect(k = .55) { if (LIGHT) return; const tm = renderer.toneMapping; renderer.toneMapping = T.NoToneMapping; const r = pm.fromScene(skyBox, .02, .1, 2000); renderer.toneMapping = tm; envRT?.dispose(); envRT = r; scene.environment = r.texture; scene.environmentIntensity = k; }
+skyMesh.frustumCulled = false; skyMesh.renderOrder = LIGHT ? 60 : -10; /* light: last, so that only the points that show the sky are computed */ scene.add(skyMesh);
 export const seaMat = new T.ShaderMaterial({
   uniforms: U, transparent: true, depthWrite: true,
   vertexShader: `varying vec3 w;void main(){vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}`,
-  fragmentShader: SKY + `varying vec3 w;uniform vec3 uSea;uniform vec3 uHole[3];uniform sampler2D uWv,tRefl;uniform mat4 uTM;uniform float uRefl;
+  fragmentShader: LIGHT ? L.sea(SKY) : SKY + `varying vec3 w;uniform vec3 uSea;uniform vec3 uHole[3];uniform sampler2D uWv,tRefl;uniform mat4 uTM;uniform float uRefl;
    void main(){for(int i=0;i<3;i++)if(uHole[i].z>0.&&distance(w.xz,uHole[i].xy)<uHole[i].z)discard;
     vec3 v=normalize(w-cameraPosition);float dist=distance(w,cameraPosition),t=uTime;vec2 p=w.xz;const mat2 R=mat2(.8,.6,-.6,.8);
     vec3 a=texture(uWv,p/47.+t*vec2(.011,.006)).xyz,b=texture(uWv,R*p/17.-t*vec2(.013,.021)).xyz,c1=texture(uWv,p.yx/6.1+t*vec2(.034,-.026)).xyz,d=texture(uWv,R*R*p/3.1-t*vec2(.04,.055)).xyz;
@@ -179,7 +183,7 @@ const AGE = { cliff: [0x2a2018, .5, .35], rock: [0x231f1a, .5, .6], stone: [0x2b
    { vec3 fd=(vec4(-vViewPosition,0.)*viewMatrix).xyz;float fl=max(length(fd),1e-3);fogC+=uGlow*(pow(max(dot(fd/fl,uSun),0.),6.)*.30);float fh=cameraPosition.y+fd.y;fogFactor=clamp(fogFactor*(1.+.9*exp(-max(fh,0.)*.22)),0.,1.); }
    #endif
    gl_FragColor.rgb = mix( gl_FragColor.rgb, fogC, fogFactor );
-  #endif`; }
+  #endif`; if (LIGHT) L.chunks(C); }
 /** Gives a material the shared sun, time and cloud values. Call it inside onBeforeCompile. */
 export function outdoors(sh) { for (const k of ['uSun', 'uGlow', 'uCloud', 'uTime', 'uNz']) sh.uniforms[k] = U[k]; const has = k => new RegExp(`uniform[^;]*\\b${k}\\b`).test(sh.fragmentShader); sh.fragmentShader = `#define CLOUDS\n${has('uSun') ? '' : 'uniform vec3 uSun;'}${has('uGlow') ? '' : 'uniform vec3 uGlow;'}${has('uCloud') ? '' : 'uniform float uCloud;'}${has('uTime') ? '' : 'uniform float uTime;'}${has('uNz') ? '' : 'uniform sampler2D uNz;'}\n` + sh.fragmentShader; }
 /** Surface from a baked texture, projected from three sides (or on the face), tinted between two colours. Fractal fields at 32, 9 and 2.3 metres change colour, dirt and form; the fields bend each other, so nothing repeats. */
@@ -190,6 +194,7 @@ export function mat({ a = 0x888888, b = 0x555555, tx = null, sc = null, sat = .5
   if (terrain) { for (const k of ['grass', 'sand', 'moss']) u['c' + k] = { value: new T.Color(terrain[k]) }; Object.assign(u, { gA: { value: tile('grass_a', true) }, gN_: { value: tile('grass_n') }, sA: { value: tile('sand_a', true) }, sN: { value: tile('sand_n') } }); }
   if (doors) { u.uDoor = { value: doors.map(d => new T.Vector4(d[0], d[1], d[2], d[3])) }; u.uDoorY = { value: doors.map(d => new T.Vector3(d[4], d[5] ?? 1.35, d[6] ?? 3)) }; }
   Object.defineProperty(m.userData, 'u', { value: u }); /* hidden: a copy of a material would turn all pictures into text */ m.userData.aged = 1; if (doors) m.userData.cut = 1;
+  if (LIGHT) return L.surface(m, U, u, { proj, strata, terrain, up, wood, moss, met, metal, doors, ao, env, outdoors });
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, u, { uTime: U.uTime, uSea: U.uSea, uNz: U.uNz, uMir: U.uMir, uLod: U.uLod });
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vP;varying vec3 vO;attribute vec2 aG;varying vec2 vG;${terrain ? 'attribute vec4 aF;varying vec4 vF;' : ''}`).replace('#include <begin_vertex>', `#include <begin_vertex>\nvP=position;vO=normal;vG=aG;${terrain ? 'vF=aF;' : ''}`);

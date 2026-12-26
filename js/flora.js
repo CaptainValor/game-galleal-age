@@ -1,5 +1,5 @@
 // Grass, low plants, stones, conifers, and the growth map that says where things grow. The leaf pictures are drawn by tools/bake_galleal.py.
-import { T, clamp, lerp, smooth, rng, fbm, noise, ridge, warp, tile, mat, M, geo, LOW, U, outdoors } from './core.js';
+import { T, clamp, lerp, smooth, rng, fbm, noise, ridge, warp, tile, mat, M, geo, LOW, LIGHT, U, outdoors } from './core.js';
 import { doors, hots, pads } from './world.js';
 import { views } from './game.js';
 import { noMirror } from './post.js';
@@ -96,7 +96,7 @@ const card = (n, uv0, w, h) => { const p = [], u = [], q = []; for (let i = 0; i
 const GR = [card(2, 0, 1, 1), card(2, 1, 1, 1)], grassM = leafMat({ sway: .14, far: 64 });
 
 /* stones: broken lumps with flat faces */
-const stoneAt = n => [0, 1, 2, 3].map(k => { const g = new T.IcosahedronGeometry(1, n), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); let r = .72 + fbm(x * 1.1 + k * 9, y * 1.1, z * 1.1) * .62 + (ridge(x * 2 + k, y * 2.6, z * 2, 3) - .35) * .14; for (let c = 0; c < 7; c++) { const a = c * 2.4 + k, b = Math.sin(c * 1.7 + k * 3) * .8, d = x * Math.cos(a) * Math.cos(b) + y * Math.sin(b) + z * Math.sin(a) * Math.cos(b); if (d > .62) r *= lerp(1, .62 / d, .85); } p.setXYZ(i, x * r, y * r * .72, z * r); } g.computeVertexNormals(); return g; }), stoneG = stoneAt(3), stoneL = stoneAt(1);
+const stoneAt = n => [0, 1, 2, 3].map(k => { const g = new T.IcosahedronGeometry(1, n), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); let r = .72 + fbm(x * 1.1 + k * 9, y * 1.1, z * 1.1) * .62 + (ridge(x * 2 + k, y * 2.6, z * 2, 3) - .35) * .14; for (let c = 0; c < 7; c++) { const a = c * 2.4 + k, b = Math.sin(c * 1.7 + k * 3) * .8, d = x * Math.cos(a) * Math.cos(b) + y * Math.sin(b) + z * Math.sin(a) * Math.cos(b); if (d > .62) r *= lerp(1, .62 / d, .85); } p.setXYZ(i, x * r, y * r * .72, z * r); } g.computeVertexNormals(); return g; }), stoneG = stoneAt(LIGHT ? 1 : 3), stoneL = stoneAt(1);
 const stoneM = mat({ a: 0x9b8f7e, b: 0x6d6358, moss: .5, sc: 1.6 });
 
 const queue = [];
@@ -106,7 +106,7 @@ export function tufts(isl, at, n, box, ok, opt = {}) { queue.push({ isl, box, ok
 export function sow(isl, G, trees = []) {
   for (const { box: [x0, z0, x1, z1], ok, opt: { col = 0x8a9250, seed = 3 } } of queue.filter(q => q.isl === isl)) {
     const R = rng(seed), at = G.at, base = new T.Color(col), hsl = {}; base.getHSL(hsl);
-    const L = [], step = LOW ? .66 : .42;
+    const L = [], step = LIGHT ? .78 : LOW ? .66 : .42;
     for (let gz = z0; gz < z1; gz += step) for (let gx = x0; gx < x1; gx += step) {
       const x = gx + R() * step, z = gz + R() * step, y = at(x, z), a = R(), b = R(), pick = R(); if (y < 1.02 || y > 40) continue;
       const patch = warp(x * .115, 7, z * .115, 1.3, 3) + (noise(x * .8, 2, z * .8) - .5) * .16; if (patch < .36 || G.slope(x, z) > .56 || G.built(x, z) || !ok(x, z, y)) continue;
@@ -119,11 +119,11 @@ export function sow(isl, G, trees = []) {
     const lay = (o, x, y, z, a) => { const e = .45; n.set(at(x - e, z) - at(x + e, z), 2 * e, at(x, z - e) - at(x, z + e)).normalize(); o.quaternion.setFromUnitVectors(UP, n); o.quaternion.multiply(q.setFromAxisAngle(UP, a * 40)); o.position.set(x, y - .025, z); };
     for (const [cx, cz, l] of squares(L, 16)) {
       const near = new T.Group(); isl.group.add(near);
-      for (let k = 0; k < 3; k++) { const s = l.filter(p => p[3] === k); if (!s.length) continue; const im = inst(isl, BLADES[k], bladeM, s, ([x, y, z, , sz, d, m, a, b], o, c) => { lay(o, x, y, z, a); o.scale.set(sz * 1.12, sz * (.8 + b * .45), sz * 1.12); tint(c, d, m, b, 1.02); }); near.add(im); }
+      if (!LIGHT) for (let k = 0; k < 3; k++) { const s = l.filter(p => p[3] === k); if (!s.length) continue; const im = inst(isl, BLADES[k], bladeM, s, ([x, y, z, , sz, d, m, a, b], o, c) => { lay(o, x, y, z, a); o.scale.set(sz * 1.12, sz * (.8 + b * .45), sz * 1.12); tint(c, d, m, b, 1.02); }); near.add(im); }
       // farther away: every third clump, as a wider flat picture
-      const s = l.filter((_, i) => i % 3 === 0), far = new T.Group(); isl.group.add(far);
+      const s = l.filter((_, i) => LIGHT || i % 3 === 0), far = new T.Group(); isl.group.add(far);
       for (const d of [0, 1]) { const t = s.filter(p => (p[5] > .55 ? 1 : 0) === d); if (!t.length) continue; far.add(inst(isl, GR[d], grassM, t, ([x, y, z, , sz, dr, m, a, b], o, c) => { lay(o, x, y, z, a); o.scale.set(sz * .72, sz * (.38 + b * .2), sz * .72); c.setHSL(hsl.h + (b - .5) * .04, hsl.s * .5, .62 + a * .22); })); }
-      pair(isl, near, far, cx, cz, 9, 17, 62);
+      pair(isl, near, far, cx, cz, 9, LIGHT ? -1 : 17, 62);
     }
     /* stones: many small, few large, more near the shore, under slopes and at the foot of rock */
     const ST = []; for (let i = 0; i < (x1 - x0) * (z1 - z0) * .6; i++) { const x = lerp(x0, x1, R()), z = lerp(z0, z1, R()), y = at(x, z); if (y < -.7 || y > 30 || G.built(x, z) || !ok(x, z, y)) continue; const g = Math.abs(at(x + 1, z) - y) + Math.abs(at(x, z + 1) - y), foot = clamp((Math.max(at(x + 1.4, z), at(x - 1.4, z), at(x, z + 1.4), at(x, z - 1.4)) - y - .6)), w = (y < 1 ? .55 : .07) + clamp(g - .5) * .4 + foot * .7; if (g > 1.1 || R() > w || noise(x * .3, 9, z * .3) < .42) continue; const s = .045 + Math.pow(R(), 5) * (y < .7 ? .75 : .42 + foot * .25); ST.push([x, y - s * .2, z, s, R(), R()]); if (s > .22) for (let k = 0; k < 4; k++) { const a = R() * 6.28, d = s * (1.1 + R()), X = x + Math.cos(a) * d, Z = z + Math.sin(a) * d, r = s * (.14 + R() * .22); if (!G.built(X, Z) && ok(X, Z, at(X, Z))) ST.push([X, at(X, Z) - r * .2, Z, r, R(), R()]); } }
@@ -135,7 +135,7 @@ export function sow(isl, G, trees = []) {
 /* ---------- small alien ground plants ---------- */
 /* cushion moss: a few tight domes with a rough skin and, on some, thin stalks with pale beads */
 const cushionG = [0, 1, 2].map(v => { const R = rng(61 + v), S = soup(), m = new T.Matrix4();
-  for (let i = 0; i < 4 + v; i++) { const a = i * 2.4 + R(), d = i ? .1 + R() * .24 : 0, r = i ? .07 + R() * .1 : .2, g = new T.IcosahedronGeometry(1, 3), p = g.attributes.position, nr = g.attributes.normal;
+  for (let i = 0; i < 4 + v; i++) { const a = i * 2.4 + R(), d = i ? .1 + R() * .24 : 0, r = i ? .07 + R() * .1 : .2, g = new T.IcosahedronGeometry(1, LIGHT ? 1 : 3), p = g.attributes.position, nr = g.attributes.normal;
     for (let k = 0; k < p.count; k++) { const x = p.getX(k), y = p.getY(k), z = p.getZ(k), s = 1 + (noise(x * 4.5 + i, y * 4.5, z * 4.5) - .5) * .55 + (noise(x * 11, y * 11, z * 11 + i) - .5) * .5; p.setXYZ(k, x * r * s, y * r * s * .5, z * r * s); nr.setXYZ(k, x, y + .35, z); }
     const hue = R(); S.add(g, (y, x, z) => { const t = clamp(y / r * 1.9 + .2), f = noise(x * 70, y * 70, z * 70) * .8 + .55, c = hue > .93 ? [.15, .115, .07] : hue > .5 ? [.09, .17, .09] : [.13, .21, .08]; return [lerp(.02, c[0], t) * f, lerp(.035, c[1], t) * f, lerp(.025, c[2], t) * f]; }, m.makeTranslation(Math.cos(a) * d, r * .06, Math.sin(a) * d));
     /* short shoots break the round outline */

@@ -1,5 +1,5 @@
 // The living Age: trees, small plants, and a few animals that keep their distance. All shapes are made here; the leaves and wings are drawn by tools/bake_life.py.
-import { T, clamp, lerp, rng, fbm, noise, tile, mat, M, geo, merge, LOW, U, glow, stick, scene } from './core.js';
+import { T, clamp, lerp, rng, fbm, noise, tile, mat, M, geo, merge, LOW, LIGHT, U, glow, stick, scene } from './core.js';
 import { islands, me, onTick } from './world.js';
 import { zone, sfx } from './game.js';
 import { leafMat, survey, habitat, sow, ground, bough, root, pines, squares, wind, soup, cushionM } from './flora.js';
@@ -82,7 +82,7 @@ const cupM = moving({ vertexColors: true, side: T.DoubleSide, roughness: .6 }, '
 
 /* small lights that float around the coil trees */
 const quads = (n, seed = 1) => { const R = rng(seed), p = [], u = [], s = []; for (let i = 0; i < n; i++) { const q = [R(), R(), R(), R()]; for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) { p.push(0, 0, 0); u.push(a, b); s.push(...q); } } const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(u, 2)); g.setAttribute('s', new T.Float32BufferAttribute(s, 4)); return g; };
-const moteG = quads(LOW ? 18 : 34), moteM = new T.ShaderMaterial({ uniforms: { uTime: U.uTime }, transparent: true, depthWrite: false, blending: T.AdditiveBlending, vertexShader: `attribute vec4 s;uniform float uTime;varying vec2 u;varying float k;void main(){u=uv;float t=uTime*.12+s.w*40.;vec3 p=vec3((s.x-.5)*7.+sin(t*1.7+s.y*9.)*.9,.4+s.y*5.+sin(t+s.x*7.)*.6,(s.z-.5)*7.+cos(t*1.3+s.w*8.)*.9);vec4 c=modelViewMatrix*vec4(p,1.);k=(.45+.55*sin(uTime*(.8+s.x)+s.z*20.))*smoothstep(45.,18.,-c.z)*smoothstep(.5,1.6,-c.z);c.xy+=uv*(.018+.014*s.w);gl_Position=projectionMatrix*c;}`, fragmentShader: 'varying vec2 u;varying float k;void main(){float d=length(u);gl_FragColor=vec4(vec3(1.,.72,.38)*smoothstep(1.,.1,d)*k*1.1,1.);}' });
+const moteG = quads(LOW || LIGHT ? 18 : 34), moteM = new T.ShaderMaterial({ uniforms: { uTime: U.uTime }, transparent: true, depthWrite: false, blending: T.AdditiveBlending, vertexShader: `attribute vec4 s;uniform float uTime;varying vec2 u;varying float k;void main(){u=uv;float t=uTime*.12+s.w*40.;vec3 p=vec3((s.x-.5)*7.+sin(t*1.7+s.y*9.)*.9,.4+s.y*5.+sin(t+s.x*7.)*.6,(s.z-.5)*7.+cos(t*1.3+s.w*8.)*.9);vec4 c=modelViewMatrix*vec4(p,1.);k=(.45+.55*sin(uTime*(.8+s.x)+s.z*20.))*smoothstep(45.,18.,-c.z)*smoothstep(.5,1.6,-c.z);c.xy+=uv*(.018+.014*s.w);gl_Position=projectionMatrix*c;}`, fragmentShader: 'varying vec2 u;varying float k;void main(){float d=length(u);gl_FragColor=vec4(vec3(1.,.72,.38)*smoothstep(1.,.1,d)*k*1.1,1.);}' });
 
 /* ferns: each one is its own shape, and all in one square are one mesh */
 function fern(S, [x, y, z], size, kind, G, R) {
@@ -240,16 +240,18 @@ function giant() {
     foam.visible = up > .3; foam.position.set(o.position.x, .07, o.position.z); foam.rotation.y = D.a; foam.scale.set(9, 1, 24); foam.material.uniforms.k.value = smooth(.45, 1, up); if (u >= 1) { D.on = 0; D.t = -(75 + 70 * noise(t * .1, 3)); } });
 }
 
+/** The resting places that the search in life() finds. The light picture uses this list, because the search is slow on an old computer. tests/modes.cjs checks that the list is still right. */
+const POSTS = [[[-19.704, 5.371, -9.061], [-20.76, 3.366, 17.588], [45.681, 2.734, -24.72], [-28.28, 3.095, 5.061], [-17.783, 3.312, -24.571]], [[243.531, 6.331, -53.381], [171.468, 6.5, -64.128], [203.435, 5.143, -58.838], [233.954, 6.085, -42.769], [217.642, 6.279, -42.147]], [[-43.54, 1.415, 87]]];
 export function life() {
   const info = life.info = {}, P = islands.power, G = islands.green, I = islands.spiral, S = [P, G, I].map(survey);
-  info.power = plant(P, S[0], [-50, -38, 48, 38], 11, { stands: LOW ? 8 : 12, parasol: LOW ? 11 : 15, coil: 6, young: 2, logs: 2, fern: LOW ? 150 : 330, cup: LOW ? 90 : 150, ground: { moss: 170, reeds: 75, vine: 30 } });
-  info.green = plant(G, S[1], [-46, -37, 45, 33], 23, { stands: 8, parasol: 6, coil: 7, young: 1, logs: 1, firs: 7, fern: LOW ? 130 : 260, cup: LOW ? 90 : 140, ground: { moss: 170, reeds: 60, vine: 18 } });
+  info.power = plant(P, S[0], [-50, -38, 48, 38], 11, { stands: LOW ? 8 : 12, parasol: LOW ? 11 : 15, coil: 6, young: 2, logs: 2, fern: LOW || LIGHT ? 150 : 330, cup: LOW || LIGHT ? 90 : 150, ground: { moss: 170, reeds: 75, vine: 30 } });
+  info.green = plant(G, S[1], [-46, -37, 45, 33], 23, { stands: 8, parasol: 6, coil: 7, young: 1, logs: 1, firs: 7, fern: LOW || LIGHT ? 130 : 260, cup: LOW || LIGHT ? 90 : 140, ground: { moss: 170, reeds: 60, vine: 18 } });
   // Spiral Island is bare in the drawing of 2001: low plants only
   info.spiral = plant(I, S[2], [-24, -24, 24, 24], 37, { parasol: 0, coil: 0, young: 0, logs: 0, fern: 70, cup: 40, ground: { moss: 80, reeds: 28, vine: 12 } });
   // resting places for the three birds: the highest free points of walls, posts and rocks
   const perch = (isl, S, box, seed) => { const R = rng(seed), L = []; for (let i = 0; i < 4000 && L.length < 5; i++) { const x = lerp(box[0], box[2], R()), z = lerp(box[1], box[3], R()), y = S.top(x, z), g = S.at(x, z); if (g < 1 || y - g < 2.4 || y - g > 6 || L.some(q => Math.hypot(q.x - x - isl.ox, q.z - z - isl.oz) < 14)) continue; const r = new T.Raycaster(V(x + isl.ox, y + 1.5, z + isl.oz), V(0, -1, 0), 0, 3), h = r.intersectObjects(isl.group.children.filter(o => o.isMesh && !o.isInstancedMesh && !o.userData.plant && o.material.visible !== false), false)[0]; if (h && h.face.normal.y > .8) L.push(V(h.point.x, h.point.y + .10, h.point.z)); } return L; };
-  const rock = V(-14.54 + I.ox, 6, -31 + I.oz), hit = new T.Raycaster(rock, V(0, -1, 0), 0, 9).intersectObjects(I.group.children.filter(o => o.isMesh && !o.isInstancedMesh && !o.userData.plant && o.name !== 'land'), false)[0], seat = hit ? [V(hit.point.x, hit.point.y + .08, hit.point.z)] : [];
-  info.posts = [perch(P, info.power, [-48, -36, 46, 36], 3), perch(G, info.green, [-44, -35, 44, 32], 5), seat]; birds(info.posts);
+  const rock = V(-14.54 + I.ox, 6, -31 + I.oz), hit = LIGHT ? null : new T.Raycaster(rock, V(0, -1, 0), 0, 9).intersectObjects(I.group.children.filter(o => o.isMesh && !o.isInstancedMesh && !o.userData.plant && o.name !== 'land'), false)[0], seat = hit ? [V(hit.point.x, hit.point.y + .08, hit.point.z)] : [];
+  info.posts = LIGHT ? POSTS.map(l => l.map(q => V(...q))) : [perch(P, info.power, [-48, -36, 46, 36], 3), perch(G, info.green, [-44, -35, 44, 32], 5), seat]; birds(info.posts);
   const shore = (isl, S, box, n, seed) => spread(S, rng(seed), box, n, { gap: 16, r: 1, lo: .25, hi: 1.1, steep: 1.1, cut: 0 }).map(q => [isl, S, q[0], q[2]]);
   info.walk = [...shore(P, info.power, [-54, -41, 51, 41], 4, 4), ...shore(G, info.green, [-47, -38, 46, 34], 3, 6), ...shore(I, info.spiral, [-26, -26, 26, 26], 1, 9)]; walkers(info.walk);
   const R = rng(41), L = []; for (let i = 0; i < 9; i++) L.push([-10.5 + (R() - .5) * 20, lerp(46, 88, i / 8), .7 + R() * .8]); for (let i = 0; i < 6; i++) L.push([G.ox - 58 + (R() - .5) * 14, G.oz + 8 + (R() - .5) * 30, .7 + R() * .7]); bells(L); giant();

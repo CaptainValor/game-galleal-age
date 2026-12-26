@@ -1,5 +1,5 @@
 // State, save, sound, light, controls, pages and maps.
-import { T, scene, camera, renderer, canvas, sun, hemi, U, sea, clamp, lerp, smooth, loading, reflect } from './core.js';
+import { LIGHT, T, scene, camera, renderer, canvas, sun, hemi, U, sea, clamp, lerp, smooth, loading, reflect } from './core.js';
 import { me, hots, islands, pads, lamps, step, walk, fall, floorAt, settle, onTick } from './world.js';
 import { PAGES, HINTS, CREDITS } from './text.js';
 
@@ -59,6 +59,8 @@ const ENV = {
 /** id, name, group of light, island whose local coordinates it uses, and map offset. */
 export const ZONES = { power: { env: 'main', name: 'Island of Power', map: 'map_power' }, green: { env: 'main', name: 'Greenrock Island', map: 'map_green' }, iron: { env: 'main', name: 'Iron Island', map: 'map_iron' }, under: { env: 'under', name: 'Iron Island, below the sea', map: 'map_under', isl: 'iron', off: [-40, 2] }, spiral: { env: 'main', name: 'Observatory Island', map: 'spiral', sketch: 1 }, shaft: { env: 'shaft', name: 'Inside the Spiral', map: 'shaft', sketch: 1 }, ruin: { env: 'ruin', name: 'The Ruin Age', map: 'lastlook', sketch: 1 } };
 export const zone = { id: 'power', env: 'main' };
+/** The light picture has no light from the sky picture, so the plain sky light must be stronger. */
+const AMBIENT = { main: 1.55, under: 1, shaft: 1.3, ruin: 1.4 };
 const cur = Object.fromEntries(Object.entries(ENV.dawn).map(([k, v]) => [k, v.isColor ? v.clone() : v]));
 const day = () => S.kit ? ENV.gold : S.well ? ENV.noon : ENV.dawn;
 function light(dt, snap) {
@@ -66,8 +68,8 @@ function light(dt, snap) {
   for (const q in e) if (e[q].isColor) cur[q].lerp(e[q], k); else cur[q] = lerp(cur[q], e[q], k);
   const c = Math.cos(cur.el), d = U.uSun.value.set(Math.sin(cur.az) * c, Math.sin(cur.el), -Math.cos(cur.az) * c);
   U.uZen.value.copy(cur.zen); U.uHor.value.copy(cur.hor); U.uGlow.value.copy(cur.glow); U.uSea.value.copy(cur.sea); U.uCloud.value = cur.cloud;
-  sun.color.copy(cur.sc); sun.intensity = cur.si; hemi.intensity = cur.hi; hemi.color.copy(cur.hs); hemi.groundColor.copy(cur.hg); scene.fog.color.copy(cur.hor); scene.fog.density = cur.fog; renderer.toneMappingExposure = cur.exp;
-  const sx = Math.round(camera.position.x / 2) * 2, sz = Math.round(camera.position.z / 2) * 2, y = Math.max(0, me.y); sun.target.position.set(sx, y, sz); sun.position.set(sx + d.x * 120, y + d.y * 120, sz + d.z * 120); sun.castShadow = cur.si > .3;
+  sun.color.copy(cur.sc); sun.intensity = cur.si; hemi.intensity = cur.hi * (LIGHT ? AMBIENT[zone.env] : 1); hemi.color.copy(cur.hs); hemi.groundColor.copy(cur.hg); scene.fog.color.copy(cur.hor); scene.fog.density = cur.fog; renderer.toneMappingExposure = cur.exp;
+  const sx = Math.round(camera.position.x / 2) * 2, sz = Math.round(camera.position.z / 2) * 2, y = Math.max(0, me.y); sun.target.position.set(sx, y, sz); sun.position.set(sx + d.x * 120, y + d.y * 120, sz + d.z * 120); sun.castShadow = LIGHT || cur.si > .3; /* in the light picture this never changes: a change would build all shaders again */
 }
 let refl = 0; const mirror = () => { reflect(zone.env === 'main' ? .6 : zone.env === 'ruin' ? .5 : .35); refl = 0; };
 export function enter(id, snap = false) {
@@ -82,7 +84,7 @@ function whichZone() { if (zone.env === 'shaft' || zone.env === 'ruin') return z
 
 const lantern = new T.PointLight(0xffd9a6, 0, 17, 1.25); scene.add(lantern);
 /* a small pool of point lights follows the nearest lamps */
-const pool = Array.from({ length: 8 }, () => { const l = new T.PointLight(0xffffff, 0, 10, 1.6); scene.add(l); return l; });
+const pool = Array.from({ length: LIGHT ? 5 : 8 }, () => { const l = new T.PointLight(0xffffff, 0, 10, 1.6); scene.add(l); return l; });
 function lights(dt, t) {
   camera.position.y; const c = camera.position, list = [], deep = zone.env === 'under'; if (deep) { lantern.position.copy(c); lantern.position.y += .3; } lantern.intensity = deep ? 9 : 0; for (const l of lamps) { const g = l.on ? (l.on() ? 1 : 0) : 1; l.k = lerp(l.k, g, 1 - Math.exp(-dt * 4)); const f = l.flame ? .85 + .15 * Math.sin(t * 9 + l.seed) + .1 * Math.sin(t * 23 + l.seed * 3) : 1; l.v = l.k * f; if (l.mt) { l.mt.emissiveIntensity = l.v * (l.flame ? 1.7 : 3); if (l.flame) { l.b.scale.set(1, .85 + f * .3, 1); l.b.visible = l.k > .03; } } if (l.k > .02 && (l.realm === 'main' ? zone.env === 'main' || zone.env === 'under' : l.realm === zone.env)) list.push([((l.x - c.x) ** 2 + ((l.y - c.y) * 1.8) ** 2 + (l.z - c.z) ** 2) * 13 / (l.i + 2), l]); }
   list.sort((a, b) => a[0] - b[0]); pool.forEach((p, i) => { const q = list[i]; if (!q || q[0] > 1600) { p.intensity = 0; return; } const l = q[1]; p.position.set(l.x, l.y + .05, l.z); p.color.copy(l.color); p.distance = zone.env === 'under' ? l.r * 1.5 : l.r; p.intensity = l.i * (zone.env === 'under' ? 1.7 : 1) * l.v * smooth(1600, 700, q[0]); });
@@ -93,7 +95,7 @@ let sayT = 0; export function say(t, sec = 0) { const e = $('say'); e.textConten
 export function gotPage(id, open = true) { if (!S.pages.includes(id)) S.pages.push(id); if (open) showPage(id); save(); }
 let dlg = null; const opener = [];
 function openDlg(id) { closeDlg(); dlg = $(id); dlg.hidden = false; keys.clear(); auto = null; sfx('page'); dlg.querySelector('.x')?.focus({ preventScroll: true }); }
-export const openDest = () => openDlg('dest'); export const unlock = () => lock(false); export const relock = () => lock(true);
+export const openDest = () => openDlg('dest'); export const openSlow = () => openDlg('slow'); export const unlock = () => lock(false); export const relock = () => lock(true);
 export function closeDlg() { if (dlg) { dlg.hidden = true; dlg = null; canvas.focus({ preventScroll: true }); opener.pop()?.(); } }
 const tabs = (host, list, cur, pick) => host.replaceChildren(...list.map(([id, name]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = name; b.className = 'tab'; b.setAttribute('aria-pressed', id === cur); b.onclick = () => { sfx('page'); pick(id); }; return b; }));
 export function showPage(id) {
@@ -172,7 +174,7 @@ export function frame(dt, t) {
   camera.position.set(me.x, y, me.z); camera.rotation.set(me.pitch, me.yaw, 0, 'YXZ');
   if (v && k > 0) { const a = Math.atan2(Math.sin(v.yaw - me.yaw), Math.cos(v.yaw - me.yaw)); camera.position.lerp(new T.Vector3(v.ex ?? v.x, v.ey, v.ez ?? v.z), k); camera.rotation.set(lerp(me.pitch, v.pitch, k), me.yaw + a * k, (v.roll || 0) * k, 'YXZ'); fov = lerp(fov, 2 * Math.atan(Math.tan(v.fov * Math.PI / 360) / (v.fit || 1)) * 180 / Math.PI, k); }
   if (pinned) { camera.position.set(...pinned.p); camera.rotation.set(pinned.r[0], pinned.r[1], 0, 'YXZ'); fov = pinned.f || fov; } if (camera.fov !== fov || size.a !== camera.aspect) { camera.fov = fov; size.a = camera.aspect; camera.updateProjectionMatrix(); }
-  if (hov && !busy() && !ptr) { camera.updateMatrixWorld(); lab(pick(hov[0], hov[1]), hov[0], hov[1]); } else if (busy()) lab(null); $('eye').hidden = !!held || busy() || !views.some(nearView); if (sayT && performance.now() > sayT) { $('say').classList.remove('on'); sayT = 0; } if (!$('chart').hidden) dot();
+  if (hov && !busy() && !ptr) { if (!LIGHT || (frame.k = (frame.k | 0) + 1) % 5 === 0) { camera.updateMatrixWorld(); lab(pick(hov[0], hov[1]), hov[0], hov[1]); } } else if (busy()) lab(null); $('eye').hidden = !!held || busy() || !views.some(nearView); if (sayT && performance.now() > sayT) { $('say').classList.remove('on'); sayT = 0; } if (!$('chart').hidden) dot();
   if (ac) { const g = (n, q) => { bed[n].a.gain.value = lerp(bed[n].a.gain.value, q, .03); }, m = zone.env === 'main' || zone.env === 'ruin'; g('sea', m ? .16 + .05 * Math.sin(t * .4) : .02); g('wind', zone.id === 'spiral' ? .05 + me.y * .002 : zone.env === 'shaft' ? .06 : .025); g('deep', zone.env === 'under' || zone.env === 'shaft' ? .5 : .06); g('hum', clamp(hum(), 0, 1) * .07); }
   if ((saveT += dt) > 5 && playing && !locked) { saveT = 0; save(); }
 }

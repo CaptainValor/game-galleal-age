@@ -1,6 +1,6 @@
 // Final picture: water reflection, contact shadows, bloom, sun rays, tone curve. Quality follows the speed of the computer, but edges always stay smooth.
 import { detail } from './lod.js';
-import { T, scene, camera, renderer, U, sea, sun, LOW } from './core.js';
+import { T, scene, camera, renderer, U, sea, sun, LOW, LIGHT } from './core.js';
 
 export const Q = { tier: LOW ? 1 : 2, pr: devicePixelRatio > 1.4 ? .72 : 1, auto: !/shot/.test(location.hash), ms: 0, n: 0 };
 const quad = new T.Mesh(new T.PlaneGeometry(2, 2)), flat = new T.Scene(), cam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1); quad.frustumCulled = false; flat.add(quad);
@@ -79,7 +79,7 @@ function mirror() {
 const depthM = [T.FrontSide, T.BackSide, T.DoubleSide].map(side => new T.MeshBasicMaterial({ side, colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 }));
 export function depthFirst() { const L = []; scene.traverse(o => { if (o.isMesh && !o.isInstancedMesh && o.material?.userData?.aged && !o.material.transparent && !o.material.userData.cut && o.material.visible !== false && !o.userData.plant && (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) > 1800) L.push(o); }); for (let i = L.length; i--;) { const g = L[i].geometry; if (!g.boundingSphere) g.computeBoundingSphere(); if (g.boundingSphere.radius <= 12) L.splice(i, 1); /* smaller things can be left out by the level of detail */ } for (const o of L) { const d = new T.Mesh(o.geometry, depthM[o.material.side]); d.renderOrder = -20; d.userData.pre = 1; d.raycast = () => {}; d.frustumCulled = o.frustumCulled; o.add(d); } depthFirst.on = v => L.forEach(o => { o.children.find(c => c.userData.pre).visible = v; }); }
 /** The picture has a limit on its number of pixels; on slow computers the limit goes down first, then the effects. */
-export function ratio() { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(Math.min(devicePixelRatio, 2, Math.sqrt((LOW ? 1.6e6 : 5e6) / (w * h)))); renderer.setSize(w, h, false); size(); }
+export function ratio() { const w = innerWidth, h = innerHeight; if (LIGHT) { renderer.setPixelRatio(Math.min(1, Math.sqrt(1.1e6 / (w * h))) * Q.pr); renderer.setSize(w, h, false); return; } renderer.setPixelRatio(Math.min(devicePixelRatio, 2, Math.sqrt((LOW ? 1.6e6 : 5e6) / (w * h)))); renderer.setSize(w, h, false); size(); }
 /** Speed control. Steps: 0 = best. It goes down only when that makes the game faster, and it goes up again. Smooth edges stay on in each step. */
 const STEPS = (devicePixelRatio > 1.4 ? [.72, .62, .54, .48, .42] : [1, .85, .74, .66, .58]).map((p, i) => [p, i > 3 ? 1 : 2]), SP = { i: 0, wait: 4, low: 0, high: 0, from: 0, stop: false, ups: 0 };
 const setStep = i => { SP.i = i; const [p, t] = STEPS[i]; Q.pr = p; Q.tier = LOW ? 1 : t; ratio(); Q.ms = Q.n = SP.low = SP.high = 0; SP.wait = .7; };
@@ -90,8 +90,25 @@ function pace(dt) {
   SP.low = f < 40 ? SP.low + 1 : 0; SP.high = f > 56 ? SP.high + 1 : 0;
   if (SP.low >= 2 && !SP.stop && SP.i < STEPS.length - 1) { setStep(SP.i + 1); SP.from = f; } else if (SP.high >= 5 && SP.i > 0 && SP.ups < 3) { SP.ups++; setStep(SP.i - 1); }
 }
+/** The light picture: one pass, straight to the screen. The shadows are drawn again only when the walker has moved on, or now and then. The speed control changes the number of pixels, and at the end it also leaves out more of the small things. */
+const LS = { steps: [1, .85, .72, .6, .5, .42], i: 1, low: 0, high: 0, from: 0, stop: false, ups: 0, wait: 3, sh: 0, x: 1e9, z: 0 };
+const setLight = i => { LS.i = i; Q.pr = LS.steps[i]; detail.cut = i > 3 ? 3 : 2; ratio(); Q.ms = Q.n = LS.low = LS.high = 0; LS.wait = .5; };
+function paceLight(dt) {
+  if (document.hidden || !document.hasFocus() || dt >= 3) { Q.ms = Q.n = 0; LS.wait = 1; return; } if (LS.wait > 0) { LS.wait -= dt; return; }
+  Q.ms += dt; if (++Q.n < 40 && Q.ms < 1.5) return; const f = Q.n / Q.ms; Q.n = Q.ms = 0; Q.fps = f;
+  if (LS.from) { const useful = f > LS.from * 1.04; LS.from = 0; if (!useful) { LS.stop = true; setLight(LS.i - 1); return; } }
+  LS.low = f < 27 ? LS.low + 1 : 0; LS.high = f > 50 ? LS.high + 1 : 0;
+  if (LS.low >= 2 && !LS.stop && LS.i < LS.steps.length - 1) { setLight(LS.i + 1); LS.from = f; } else if (LS.high >= 4 && LS.i > 0 && LS.ups < 3) { LS.ups++; setLight(LS.i - 1); }
+}
+function renderLight(dt) {
+  if (Q.auto) paceLight(dt); detail(camera, scene.children.length); const p = sun.target.position; LS.sh++;
+  if (sun.intensity > .3 && (LS.x > 1e8 || LS.sh > 45 || LS.sh > 8 && (p.x !== LS.x || p.z !== LS.z))) { LS.sh = 0; LS.x = p.x; LS.z = p.z; renderer.shadowMap.needsUpdate = true; }
+  renderer.info.autoReset = true; renderer.setRenderTarget(null); renderer.render(scene, camera);
+}
+if (LIGHT) Q.pr = LS.steps[LS.i];
 let fr = 0, mok = false; const sv = new T.Vector3(), tn = new T.Vector3();
 export function render(dt) {
+  if (LIGHT) { renderLight(dt); return; }
   if (!main) target(); const info = renderer.info; info.autoReset = false; info.reset();
   if (Q.auto) pace(dt);
   detail(camera, scene.children.length + info.memory.geometries * 0);
