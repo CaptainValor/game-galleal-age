@@ -60,6 +60,8 @@ Most materials have two files. `NAME_a.webp` holds colour. `NAME_n.webp` holds t
 | `noise.webp`: general noise, cells and foam lines | 1024 x 1024 | `bake_galleal.py`, job `water` |
 | `life.webp`: blade fan, curled frond, hanging strands, ribbed sail | 2048 x 512 | `bake_life.py` |
 
+The folder `tx/light/` holds small copies for the light picture. `plants` and `life` are 1024 x 256, `noise` is the same file, and all others are 512 x 512. The tool is `make_light.py`.
+
 ## Tools
 
 You need Python 3. You do not need to run these tools to play the game, because their output is in the repository.
@@ -70,6 +72,7 @@ You need Python 3. You do not need to run these tools to play the game, because 
 | `bake_surfaces.py` | `numpy`, `Pillow`, `scipy` | `cwebp` (part of libwebp) |
 | `bake_galleal.py` | `numpy`, `Pillow` | none |
 | `bake_life.py` | `numpy`, `Pillow` | none |
+| `make_light.py` | `Pillow` | none |
 
 ```sh
 python3 -m venv .venv
@@ -140,6 +143,14 @@ python3 tools/bake_life.py tx/life.webp life-preview.png
 - Input: none.
 - Output: `life.webp` and the preview. Delete the preview after you look at it.
 
+### make_light.py
+
+Makes `tx/light/` from `tx/`. Run it after each change to a texture.
+
+```sh
+python3 tools/make_light.py
+```
+
 ## Tests
 
 The tests open the game in a Chromium browser and use it.
@@ -164,6 +175,12 @@ tests/run-all.sh
 ```
 
 The script starts a web server on port 8017 (change it with `PORT`). It runs each line of [`tests/tests.txt`](../tests/tests.txt), four at a time. Then it stops the server.
+
+To run all tests with the light picture, set `PICTURE`. The logs then go to `tests/out/log-light/`.
+
+```sh
+PICTURE=light tests/run-all.sh
+```
 
 For each line it prints `ok` or `FAIL`, and at the end `N of M passed`. The full output of line 1 is in `tests/out/log/01.txt`, of line 2 in `02.txt`, and so on.
 
@@ -195,6 +212,7 @@ PORT=8000 node tests/reach.cjs green
 | `doors.cjs` | First door, step (`0 3` means doors 0, 3, 6) | Walks through each door in both directions on three lines. Measures the free height. | `ok` or `STUCK` for each walk. Pictures `d_*.png` show both sides. A free height of `-1.00` means that a sample point has no floor. |
 | `hid.cjs` | Game state as JSON | Looks at each ink symbol from the front. | Gives the number of symbols, then the symbols that other objects partly cover. |
 | `slow.cjs` | Extra milliseconds for each frame (default 110) | Simulates a slow graphics chip. Checks that the game lowers its render scale and becomes faster. | One `ok` or `FAIL` line. |
+| `modes.cjs` | none | Checks which computer gets the full or the light picture, the switch, the offer on a slow computer, and that both have the same walls, floors, machines and bird places. | One `ok` or `FAIL` line for each check. |
 | `ui.cjs` | Size `WxH`, a name, then `1` for a touch device | Uses real clicks and keys: walk, look, journal, map, hint, saved game. | One `ok` or `FAIL` line for each check. |
 | `scope.cjs` | none | Opens and closes the telescope, with power off and on. | `open true` and `closed true`. Pictures `s0*.png` and `s1*.png`. |
 

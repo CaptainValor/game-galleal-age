@@ -37,11 +37,11 @@ The tests are Playwright scripts in [tests/](../tests/). The script [tests/run-a
 
 ## Module dependencies
 
-Each arrow means "imports from". The diagram comes from the `import` lines. [text.js](../js/text.js) imports nothing. [core.js](../js/core.js) imports only three.js.
+Each arrow means "imports from". The diagram comes from the `import` lines. [text.js](../js/text.js) imports nothing. [mode.js](../js/mode.js) also imports nothing. [light.js](../js/light.js) imports only three.js.
 
 ```mermaid
 graph LR
-  main --> core & world & game & text & post & power & greenrock & iron & life & flow & ages
+  main --> core & world & game & text & post & power & greenrock & iron & life & flow & ages & lod & mode
   ages --> core & world & game & power & flora
   power --> core & world & game & flora
   greenrock --> core & world & game & flora & power
@@ -53,7 +53,8 @@ graph LR
   post --> core & lod
   world --> core
   lod --> core
-  core --> three
+  core --> three & mode & light
+  light --> three
 ```
 
 ## Start sequence
@@ -65,7 +66,7 @@ graph LR
 3. `landings()` joins each bridge end to the shore.
 4. `landscape()` computes drainage and trails.
 5. `life()` adds plants and animals.
-6. `depthFirst()` prepares the depth pass for large rocks.
+6. `depthFirst()` prepares the depth pass for large rocks. The light picture calls `simpler()` in its place, and then builds all shaders (`compileAsync`).
 7. `boot()` gives each portal pad a zone and a facing direction. It also sets the three holes in the sea (`U.uHole`).
 8. It waits for the textures, for 16 seconds at most.
 9. It reads the save and enables the title buttons. The camera holds a fixed title view (`G.pin`).
@@ -88,7 +89,7 @@ Shared base: renderer, sky, sea, materials and geometry helpers.
 | Materials | `mat`, `M`, `glow`, `inkMat`, `outdoors` |
 | Geometry | `merge`, `geo`, `box`, `cyl`, `ball`, `lathe`, `prism`, `tube`, `stick`, `worn`, `crust`, `boulder` |
 
-`LOW` is true on small screens. Then the game uses smaller textures, a smaller shadow map and less grass.
+`LIGHT` is true when the light picture is on (see [The light picture](#the-light-picture)). `LOW` is true on small screens. Then the game uses smaller textures, a smaller shadow map and less grass.
 
 ### world.js
 
@@ -158,7 +159,15 @@ The final picture. Main exports: `render`, `Q` (quality state), `size`, `ratio`,
 
 ### lod.js
 
-Levels of detail: `pair` and `detail`.
+Levels of detail: `pair`, `detail` and `simpler`.
+
+### mode.js
+
+Chooses the full or the light picture before anything is built. Main exports: `LIGHT`, `APPLE`, `CHOSEN`, `GPU`, `weak`, `change`.
+
+### light.js
+
+The shaders of the light picture. Main exports: `simple`, `chunks`, `sky`, `sea`, `surface`.
 
 ### main.js
 
@@ -414,7 +423,39 @@ There are five steps. The screen picture keeps its full size, and anti-aliasing 
 
 `ratio()` also limits the total number of pixels.
 
-## Debug handle and URL option
+## The light picture
+
+The light picture is for old and small computers. [mode.js](../js/mode.js) chooses it once, before the game builds anything. A change loads the page again and keeps the story.
+
+The choice, in this order:
+
+1. The address: `?light` or `?full`.
+2. The choice that the player made before (`galleal-picture` in the local storage).
+3. The name of the graphics chip. A chip by Apple always gets the full picture. `weak()` gives the light picture to drawing by the processor, to Intel HD and UHD graphics, and to Chromebooks without a strong chip.
+
+On a computer with another chip, the full picture starts. If it stays below 16 frames per second for two periods of 7 seconds, `watch()` in [main.js](../js/main.js) offers the light picture one time.
+
+| Part | Full picture | Light picture |
+| --- | --- | --- |
+| Drawing | Scene, reflection and 17 screen passes | Scene only, straight to the screen |
+| Materials | Standard, with up to 49 texture reads for each point of rock | Matt (`surface()`), with 2 noise reads and usually 2 picture reads |
+| Metal | Reflects a picture of the sky | Reflects a computed sky colour |
+| Shadows | 4096 x 4096, in each frame, 16 samples | 1024 x 1024, when the player has moved 2 m or after 45 frames, 4 samples |
+| Lamps near the player | 8 | 5 |
+| Textures | `tx/` | `tx/light/` |
+| Grass | Blades near, cards far | Cards only |
+| Far islands | Same shape at all distances | Simpler shape (`simpler()`) |
+| Pixels | Render scale .42 to 1, screen size kept | Canvas scale .42 to 1 (`paceLight()`) |
+
+Rules for a change:
+
+- Walls, floors, machines, trees and their places must stay the same in both pictures. `tests/modes.cjs` compares them.
+- `POSTS` in [life.js](../js/life.js) holds the resting places of the birds for the light picture. If the test finds a difference, copy the new places into the list.
+- Do not switch lights or shadows on and off in the light picture. The library then builds all shaders again, and that stops a slow computer for some seconds.
+- three.js adds the haze after the colour curve when it draws straight to the screen. `chunks()` moves it to the correct place.
+- If you change `mat()`, change `surface()` too.
+
+## Debug handle and URL options
 
 After the start, `window.__g` holds these objects:
 
@@ -422,7 +463,7 @@ After the start, `window.__g` holds these objects:
 
 `window.__ready` is true when the loop runs. `window.__df` is `depthFirst`.
 
-There is one URL option. If the hash contains `shot` (`index.html#shot`):
+`?light` and `?full` choose the picture. If the hash contains `shot` (`index.html#shot`):
 
 - speed control is off,
 - the mirror and the shadows update in each frame,

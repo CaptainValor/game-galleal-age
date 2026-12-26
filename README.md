@@ -24,10 +24,18 @@ Open <https://captainvalor.github.io/game-galleal-age/>. There is nothing to ins
 
 You need:
 
-- a computer or a tablet with a recent browser and a good graphics chip (there is no phone version)
+- a computer or a tablet with a recent browser (there is no phone version). A good graphics chip gives the best picture
 - an internet connection, because three.js and two fonts come from public servers
 
-The first start can take up to half a minute. The game saves your progress in your browser.
+The first start can take up to half a minute, and longer on an old computer. The game saves your progress in your browser.
+
+### On an old or slow computer
+
+The game has a **light picture** with simpler stone, water and plants. The islands, the machines and the puzzles are the same.
+
+- Chromebooks and small Intel graphics chips start with it automatically.
+- On other computers, use the switch on the first page. The game also offers it when it runs slowly.
+- To choose it yourself, add `?light` to the address: <https://captainvalor.github.io/game-galleal-age/?light>. Use `?full` for the full picture.
 
 ### Run it on your own computer
 
