@@ -409,7 +409,7 @@ The mirror is in `mirror()` in [post.js](../js/post.js). A second camera looks f
 4. `ground()` adds cushion moss, reeds and vines.
 5. It adds the animals: birds, shore walkers on stilts, lantern bells in the water and one large sea animal.
 
-`habitat()` gives moisture, dryness and shade for a place. Many plants that repeat use instanced meshes. The wind moves them in the vertex shader. Some flowers close when the player is near. Birds fly away when the player is near.
+`habitat()` gives moisture, dryness and shade for a place. Many plants that repeat use instanced meshes. The wind moves them in the vertex shader. Some flowers close when the player is near. Birds fly away when the player is near. A shore walker runs into the water. If something is in its way, `route()` finds a way round it. If there is no way, it stands still until the player has gone.
 
 ## Automatic speed control
 

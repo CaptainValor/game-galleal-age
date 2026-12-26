@@ -19,3 +19,4 @@ scope.cjs
 trap.cjs ruin
 slow.cjs
 modes.cjs
+walkers.cjs

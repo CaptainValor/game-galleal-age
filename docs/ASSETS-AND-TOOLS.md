@@ -213,6 +213,7 @@ PORT=8000 node tests/reach.cjs green
 | `hid.cjs` | Game state as JSON | Looks at each ink symbol from the front. | Gives the number of symbols, then the symbols that other objects partly cover. |
 | `slow.cjs` | Extra milliseconds for each frame (default 110) | Simulates a slow graphics chip. Checks that the game lowers its render scale and becomes faster. | One `ok` or `FAIL` line. |
 | `modes.cjs` | none | Checks which computer gets the full or the light picture, the switch, the offer on a slow computer, and that both have the same walls, floors, machines and bird places. | One `ok` or `FAIL` line for each check. |
+| `walkers.cjs` | none | Goes near each shore walker from 6 sides, at up to 6 places. The animal must get into the water, not run in place, and come home later. | One `ok` or `FAIL` line for each animal. |
 | `ui.cjs` | Size `WxH`, a name, then `1` for a touch device | Uses real clicks and keys: walk, look, journal, map, hint, saved game. | One `ok` or `FAIL` line for each check. |
 | `scope.cjs` | none | Opens and closes the telescope, with power off and on. | `open true` and `closed true`. Pictures `s0*.png` and `s1*.png`. |
 
